@@ -1,82 +1,79 @@
 pipeline {
     agent any
 
+    // Runtime Parameters Selection Panel
+    parameters {
+        choice(
+            name: 'TARGET_ENV', 
+            choices: ['sandbox', 'staging', 'production'], 
+            description: 'Target deployment infrastructure cloud track'
+        )
+        string(
+            name: 'APP_VERSION', 
+            defaultValue: '1.0.0-rc1', 
+            description: 'Semantic version tag applied to the built artifact registry image'
+        )
+        booleanParam(
+            name: 'RUN_SECURITY_SCAN', 
+            defaultValue: true, 
+            description: 'Toggle deep security compliance scanning (OWASP/Trivy)'
+        )
+    }
+
     options {
-        // Automatically stops the build if it gets stuck for more than 10 minutes
         timeout(time: 10, unit: 'MINUTES')
-        // Keeps only the last 5 build logs to save Jenkins disk space
         buildDiscarder(logRotator(numToKeepStr: '5'))
     }
 
     stages {
-        stage('Checkout & Environment Scan') {
+        stage('Branch Verification Shield') {
             steps {
-                echo "🚀 Starting Pipeline Simulation..."
-                echo "🌿 Current Branch Being Tested: ${env.BRANCH_NAME}"
-                echo "🔢 Jenkins Build Number: #${env.BUILD_NUMBER}"
+                echo "🚀 Initializing Parameterized Execution..."
+                echo "🌿 Active Branch Engine: ${env.BRANCH_NAME}"
+                echo "🔢 Build Execution Tag: #${env.BUILD_NUMBER}"
+                echo "📦 Targeted Version: ${params.APP_VERSION}"
+                echo "🌐 Target Environment: ${params.TARGET_ENV.toUpperCase()}"
             }
         }
 
-        stage('Parallel Build & Quality Check') {
+        stage('Parallel Build & Validation') {
             parallel {
-                stage('Simulate Code Compilation') {
+                stage('Simulate Compilation') {
                     steps {
-                        echo "🏗️ Compiling dummy source files..."
-                        echo "⚙️ Running fictional build scripts..."
+                        echo "🏗️ [${env.BRANCH_NAME}] Compiling app version ${params.APP_VERSION}..."
                     }
                 }
-                stage('Simulate Static Code Analysis') {
+                stage('Static Code Evaluation') {
                     steps {
-                        echo "🛡️ Scanning code for bugs and formatting issues..."
-                        echo "📊 Code quality looks great! 0 errors found."
-                    }
-                }
-            }
-        }
-
-        stage('Parallel Testing') {
-            parallel {
-                stage('Simulate Unit Tests') {
-                    steps {
-                        echo "🧪 Running unit test suite (142 tests passing)..."
-                    }
-                }
-                stage('Simulate Security Scan') {
-                    steps {
-                        echo "🔍 Scanning third-party dependencies for vulnerabilities..."
-                        echo "🔒 No high-severity issues detected."
+                        echo "🛡️ [${env.BRANCH_NAME}] Checking quality gates against version ${params.APP_VERSION}..."
                     }
                 }
             }
         }
 
-        stage('Simulate Build Artifact Packaging') {
-            // This stage runs for every branch to simulate packaging
-            steps {
-                echo "📦 Packaging code into a mock Docker image registry tag..."
-                echo "🏷️ Image Label: my-mock-app:${env.BRANCH_NAME}-${env.BUILD_NUMBER}"
-            }
-        }
-
-        stage('Simulate Staging Deployment') {
-            // This stage will ONLY execute if your branch is named 'develop'
+        stage('Conditional Security Sweep') {
             when {
-                branch 'develop'
+                expression { return params.RUN_SECURITY_SCAN == true }
             }
             steps {
-                echo "🚚 [STAGING] Deploying mock container to the Staging Environment..."
-                echo "✨ Staging deployment completed successfully!"
+                echo "🔍 [ALERT] Deep security container scan is ACTIVE for target: ${params.TARGET_ENV}."
             }
         }
 
-        stage('Simulate Production Deployment') {
-            // This stage will ONLY execute if your branch is named 'main' or 'master'
-            when {
-                expression { return env.BRANCH_NAME == 'main' || env.BRANCH_NAME == 'master' }
-            }
+        stage('Simulate Deploy Phase') {
             steps {
-                echo "🔒 [PRODUCTION] Deploying mock container to the Production Environment..."
-                echo "🎉 Production deployment completed successfully!"
+                script {
+                    // Logic gate checking runtime input parameters alongside branching paths
+                    if (params.TARGET_ENV == 'production' && (env.BRANCH_NAME == 'main' || env.BRANCH_NAME == 'master')) {
+                        echo "🔒 [PROD ACTIVATED] Successfully rolled out v${params.APP_VERSION} straight to PRODUCTION live pods!"
+                    } else if (params.TARGET_ENV == 'production') {
+                        echo "❌ [BLOCK] Aborted! You cannot select 'production' as a parameter while running on a feature branch [${env.BRANCH_NAME}]."
+                        currentBuild.result = 'ABORTED'
+                        error("Deployment safety violation: Production targets restricted to primary release streams.")
+                    } else {
+                        echo "🚚 [NON-PROD] Deploying v${params.APP_VERSION} smoothly to the experimental [${params.TARGET_ENV}] environment."
+                    }
+                }
             }
         }
     }
@@ -84,12 +81,6 @@ pipeline {
     post {
         always {
             echo "🧹 Workspace cleanup simulated successfully."
-        }
-        success {
-            echo "✅ Pipeline test execution finished with status: SUCCESS!"
-        }
-        failure {
-            echo "❌ Pipeline test execution finished with status: FAILED!"
         }
     }
 }
